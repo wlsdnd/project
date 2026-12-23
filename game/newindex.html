@@ -1,0 +1,688 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LOTTO 6/45 추첨기</title>
+
+<style>
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 32px 16px 40px;
+  background: #111827;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  overflow-x: hidden;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 30px;
+}
+
+.desc {
+  margin-bottom: 40px;
+  color: #9ca3af;
+  font-size: 14px;
+}
+
+/* 룰렛 영역 */
+.roulette-wrap {
+  position: relative;
+  width: min(100%, 440px);
+  aspect-ratio: 1;
+  margin: 0 auto 30px;
+}
+
+/* 고정 포인터 */
+.pointer {
+  position: absolute;
+  z-index: 10;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 15px solid transparent;
+  border-right: 15px solid transparent;
+  border-top: 32px solid #facc15;
+  filter: drop-shadow(0 3px 3px rgba(0,0,0,.5));
+}
+
+/* 원판 */
+.roulette {
+  position: absolute;
+  inset: 0;
+  border: 7px solid #64748b;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #334155 0%, #1e293b 75%, #0f172a 100%);
+  box-shadow:
+    0 0 0 4px #334155,
+    0 12px 30px rgba(0,0,0,.5),
+    inset 0 0 30px rgba(0,0,0,.7);
+  transform: rotate(0deg);
+  will-change: transform;
+}
+
+.roulette::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 2px dashed rgba(255,255,255,.2);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+/* 공 */
+.ball {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(20px, 6.5vw, 30px);
+  height: clamp(20px, 6.5vw, 30px);
+  border-radius: 50%;
+  font-size: clamp(9px, 2.8vw, 13px);
+  font-weight: 900;
+  color: #222;
+  box-shadow:
+    inset -3px -4px 5px rgba(0,0,0,.2),
+    inset 2px 2px 4px rgba(255,255,255,.8),
+    0 2px 5px rgba(0,0,0,.4);
+  transform: translate(-50%, -50%);
+  user-select: none;
+}
+
+/* 로또 번호 색상 */
+.yellow {
+  background: linear-gradient(135deg, #fff7a8, #facc15);
+}
+
+.blue {
+  background: linear-gradient(135deg, #bfdbfe, #3b82f6);
+  color: #fff;
+}
+
+.red {
+  background: linear-gradient(135deg, #fecaca, #ef4444);
+  color: #fff;
+}
+
+.gray {
+  background: linear-gradient(135deg, #f3f4f6, #9ca3af);
+}
+
+.green {
+  background: linear-gradient(135deg, #bbf7d0, #22c55e);
+  color: #fff;
+}
+
+/* 중앙 장식 */
+.center {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%);
+  border: 4px solid #64748b;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #94a3b8, #334155);
+  box-shadow: 0 3px 10px rgba(0,0,0,.5);
+}
+
+/* 감속 시간 설정 */
+.speed-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+.speed-control input {
+  width: 75px;
+  height: 40px;
+  padding: 8px;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  outline: none;
+  background: #1e293b;
+  color: #fff;
+  font-size: 16px;
+  text-align: center;
+}
+
+.speed-control input:focus {
+  border-color: #facc15;
+}
+
+/* 버튼 영역 */
+.buttons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+button {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 8px;
+  border: none;
+  border-radius: 8px;
+  background: #facc15;
+  color: #111827;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .2s;
+}
+
+button:hover:not(:disabled) {
+  background: #fde047;
+}
+
+button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+#stopBtn {
+  background: #ef4444;
+  color: #fff;
+}
+
+#stopBtn:hover:not(:disabled) {
+  background: #dc2626;
+}
+
+#resetBtn {
+  background: #475569;
+  color: #fff;
+}
+
+/* 상태 메시지 */
+.status {
+  min-height: 20px;
+  margin: 24px 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* 결과 영역 */
+.result-area {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 22px 14px;
+  border-radius: 14px;
+  background: #1e293b;
+}
+
+.result-title {
+  margin-bottom: 20px;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.result-balls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.result-ball {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: bold;
+  box-shadow: inset -3px -4px 5px rgba(0,0,0,.2);
+  animation: appear .4s ease both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(.2);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 모바일 360px 기준 */
+@media (max-width: 380px) {
+  body {
+    padding: 28px 12px 32px;
+  }
+
+  h1 {
+    font-size: 26px;
+  }
+
+  .desc {
+    margin-bottom: 35px;
+    font-size: 13px;
+  }
+
+  .roulette-wrap {
+    width: 100%;
+    margin-bottom: 25px;
+  }
+
+  .roulette {
+    border-width: 6px;
+  }
+
+  .ball {
+    width: 23px;
+    height: 23px;
+    font-size: 10px;
+  }
+
+  .center {
+    width: 40px;
+    height: 40px;
+  }
+
+  .speed-control {
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .speed-control input {
+    width: 68px;
+    height: 38px;
+    font-size: 16px;
+  }
+
+  .buttons {
+    gap: 6px;
+  }
+
+  .buttons button {
+    padding: 13px 4px;
+    font-size: 14px;
+  }
+
+  .status {
+    margin: 20px 0;
+    font-size: 13px;
+  }
+
+  .result-area {
+    padding: 18px 10px;
+  }
+
+  .result-balls {
+    gap: 8px;
+  }
+
+  .result-ball {
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+  }
+}
+
+/* 작은 화면 */
+@media (max-width: 340px) {
+  .ball {
+    width: 20px;
+    height: 20px;
+    font-size: 9px;
+  }
+
+  .buttons button {
+    font-size: 12px;
+  }
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>LOTTO 6/45</h1>
+<p class="desc">행운의 번호를 추첨해 보세요!</p>
+
+<!-- 룰렛 -->
+<div class="roulette-wrap">
+  <div class="pointer"></div>
+
+  <div class="roulette" id="roulette">
+    <div class="center"></div>
+  </div>
+</div>
+
+<div class="speed-control">
+  <label for="maxTime">최대 감속 시간</label>
+  <input
+    type="number"
+    id="maxTime"
+    value="4"
+    min="0.5"
+    max="10"
+    step="0.5"
+  >
+  <span>초</span>
+</div>
+
+<!-- 버튼 -->
+<div class="buttons">
+  <button id="startBtn">시작</button>
+  <button id="stopBtn" disabled>멈춤</button>
+  <button id="resetBtn">초기화</button>
+</div>
+
+<div class="status" id="status">
+  45개의 공이 준비되었습니다.
+</div>
+
+<!-- 추첨 결과 -->
+<div class="result-area">
+  <div class="result-title">
+    추첨 결과 <span id="count">0 / 6</span>
+  </div>
+
+  <div class="result-balls" id="resultBalls"></div>
+</div>
+
+<script>
+const roulette = document.getElementById('roulette');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const resetBtn = document.getElementById('resetBtn');
+const status = document.getElementById('status');
+const resultBalls = document.getElementById('resultBalls');
+const count = document.getElementById('count');
+
+let remainingBalls = [];
+let results = [];
+
+let rotation = 0;
+let animationFrame = null;
+let isSpinning = false;
+let isStopping = false;
+
+let lastTime = 0;
+let stopTimer = null;
+
+const SPIN_SPEED = 720; // 초당 회전 각도
+const DECEL_DURATION = 2200; // 감속 시간
+const RADIUS = 42; // 원판 크기 대비 공 배치 반경 (%)
+
+/* 번호별 색상 */
+function getColor(number) {
+  if (number <= 10) return 'yellow';
+  if (number <= 20) return 'blue';
+  if (number <= 30) return 'red';
+  if (number <= 40) return 'gray';
+  return 'green';
+}
+
+/* 배열 섞기 */
+function shuffle(array) {
+  const result = [...array];
+
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+
+  return result;
+}
+
+/* 룰렛 구성 */
+function createRoulette() {
+  roulette.innerHTML = '<div class="center"></div>';
+
+  const total = remainingBalls.length;
+
+  remainingBalls.forEach((number, index) => {
+    const angle = (index / total) * Math.PI * 2 - Math.PI / 2;
+
+    const x = 50 + Math.cos(angle) * RADIUS;
+    const y = 50 + Math.sin(angle) * RADIUS;
+
+    const ball = document.createElement('div');
+
+    ball.className = `ball ${getColor(number)}`;
+    ball.textContent = number;
+
+    ball.style.left = `${x}%`;
+    ball.style.top = `${y}%`;
+
+    roulette.appendChild(ball);
+  });
+
+  // 새 원판은 0도에서 시작
+  rotation = 0;
+  roulette.style.transform = `rotate(${rotation}deg)`;
+}
+
+/* 회전 시작 */
+function startRoulette() {
+  if (isSpinning || remainingBalls.length === 0) return;
+
+  isSpinning = true;
+  isStopping = false;
+
+  lastTime = 0;
+
+  startBtn.disabled = true;
+  stopBtn.disabled = false;
+  resetBtn.disabled = true;
+
+  status.textContent = '룰렛이 회전 중입니다...';
+
+  animationFrame = requestAnimationFrame(spin);
+}
+
+/* 계속 회전 */
+function spin(timestamp) {
+  if (!isSpinning || isStopping) return;
+
+  if (!lastTime) lastTime = timestamp;
+
+  const delta = Math.min(timestamp - lastTime, 50);
+  lastTime = timestamp;
+
+  rotation += SPIN_SPEED * delta / 1000;
+
+  roulette.style.transform = `rotate(${rotation}deg)`;
+
+  animationFrame = requestAnimationFrame(spin);
+}
+
+/* 멈춤 버튼 */
+function stopRoulette() {
+  if (!isSpinning || isStopping) return;
+
+  const maxInput = document.getElementById('maxTime');
+  const maxTime = Number(maxInput.value);
+
+  if (
+    !Number.isFinite(maxTime) ||
+    maxTime < 0.5 ||
+    maxTime > 10
+  ) {
+    status.textContent = '최대 감속 시간은 0.5~10초로 설정해 주세요.';
+    return;
+  }
+
+  isStopping = true;
+  stopBtn.disabled = true;
+
+  // 0.5초 ~ 설정한 최대 시간 사이 랜덤
+  const duration = Math.floor(
+    Math.random() * (maxTime * 1000 - 500 + 1)
+  ) + 500;
+
+  status.textContent =
+    `룰렛 감속 중... ${(duration / 1000).toFixed(2)}초`;
+
+  cancelAnimationFrame(animationFrame);
+
+  decelerate(duration);
+}
+
+/* 감속 및 최종 정지 */
+function decelerate(duration) {
+  const startRotation = rotation;
+  const startTime = performance.now();
+
+  const total = remainingBalls.length;
+  const step = 360 / total;
+
+  // 최소 3바퀴 이상 회전 후 공 중앙에 정지
+  const targetRotation =
+    Math.ceil((startRotation + 1080) / step) * step;
+
+  const distance = targetRotation - startRotation;
+
+  function animate(timestamp) {
+    const progress = Math.min(
+      (timestamp - startTime) / duration,
+      1
+    );
+
+    // 부드럽게 감속
+    const eased = 1 - Math.pow(1 - progress, 4);
+
+    rotation = startRotation + distance * eased;
+
+    roulette.style.transform = `rotate(${rotation}deg)`;
+
+    if (progress < 1) {
+      animationFrame = requestAnimationFrame(animate);
+    } else {
+      rotation = targetRotation;
+      roulette.style.transform = `rotate(${rotation}deg)`;
+
+      finishDraw();
+    }
+  }
+
+  animationFrame = requestAnimationFrame(animate);
+}
+
+/* 정지 위치의 번호 판정 */
+function finishDraw() {
+  const total = remainingBalls.length;
+  const step = 360 / total;
+
+  // 포인터가 가리키는 공의 인덱스
+  const rotationSteps = Math.round(rotation / step);
+
+  const winningIndex =
+    ((-rotationSteps % total) + total) % total;
+
+  // 실제 룰렛에 배치된 공의 번호
+  const winningNumber = remainingBalls[winningIndex];
+
+  results.push(winningNumber);
+
+  // 당첨 번호 제거
+  remainingBalls.splice(winningIndex, 1);
+
+  // 결과 표시
+  const resultBall = document.createElement('div');
+
+  resultBall.className =
+    `result-ball ${getColor(winningNumber)}`;
+
+  resultBall.textContent = winningNumber;
+
+  resultBalls.appendChild(resultBall);
+
+  count.textContent = `${results.length} / 6`;
+
+  isSpinning = false;
+  isStopping = false;
+
+  if (results.length === 6) {
+    status.textContent = '🎉 6개의 번호 추첨이 완료되었습니다!';
+    startBtn.disabled = true;
+    stopBtn.disabled = true;
+    resetBtn.disabled = false;
+    return;
+  }
+
+  status.textContent =
+    `${winningNumber}번 당첨! 남은 공 ${remainingBalls.length}개`;
+
+  // 남은 공으로 다시 원판 구성
+  remainingBalls = shuffle(remainingBalls);
+
+  createRoulette();
+
+  startBtn.disabled = false;
+  stopBtn.disabled = true;
+  resetBtn.disabled = false;
+}
+
+/* 초기화 */
+function resetRoulette() {
+  clearTimeout(stopTimer);
+  cancelAnimationFrame(animationFrame);
+
+  isSpinning = false;
+  isStopping = false;
+
+  results = [];
+
+  remainingBalls = shuffle(
+    Array.from({ length: 45 }, (_, index) => index + 1)
+  );
+
+  resultBalls.innerHTML = '';
+  count.textContent = '0 / 6';
+
+  startBtn.disabled = false;
+  stopBtn.disabled = true;
+  resetBtn.disabled = false;
+
+  status.textContent = '45개의 공이 준비되었습니다.';
+
+  createRoulette();
+}
+
+/* 이벤트 */
+startBtn.addEventListener('click', startRoulette);
+stopBtn.addEventListener('click', stopRoulette);
+resetBtn.addEventListener('click', resetRoulette);
+
+/* 최초 실행 */
+resetRoulette();
+</script>
+
+</body>
+</html>
