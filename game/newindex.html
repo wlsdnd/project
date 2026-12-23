@@ -3,6 +3,10 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LOTTO 6/45 추첨기</title>
 
@@ -11,7 +15,10 @@
 * {
   box-sizing: border-box;
 }
-
+html,
+body {
+  touch-action: manipulation;
+}
 body {
   margin: 0;
   min-height: 100vh;
@@ -363,7 +370,53 @@ button:disabled {
     font-size: 12px;
   }
 }
+/* 추첨된 공 */
+.drawn-ball {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  font-size: 25px;
+  font-weight: 900;
+  color: #222;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    inset -5px -6px 8px rgba(0,0,0,.2),
+    inset 3px 3px 7px rgba(255,255,255,.8),
+    0 8px 20px rgba(0,0,0,.4);
+  transform: translate(-50%, -50%);
+}
 
+.drawn-ball.show {
+  animation: ballExtract 1s ease-out forwards;
+}
+
+@keyframes ballExtract {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(.7);
+  }
+
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1.5);
+  }
+
+  65% {
+    opacity: 1;
+    transform: translate(-50%, -150%) scale(1.5);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -170%) scale(1.3);
+  }
+}
 </style>
 </head>
 
@@ -379,6 +432,9 @@ button:disabled {
   <div class="roulette" id="roulette">
     <div class="center"></div>
   </div>
+
+  <!-- 추첨된 공 표시 -->
+  <div class="drawn-ball" id="drawnBall"></div>
 </div>
 
 <div class="speed-control">
@@ -586,7 +642,8 @@ function decelerate(duration) {
     } else {
       rotation = targetRotation;
       roulette.style.transform = `rotate(${rotation}deg)`;
-
+      isSpinning = false;
+      isStopping = false;
       finishDraw();
     }
   }
@@ -595,7 +652,8 @@ function decelerate(duration) {
 }
 
 /* 정지 위치의 번호 판정 */
-function finishDraw() {
+/* 정지 위치의 번호 판정 및 공 추출 */
+async function finishDraw() {
   const total = remainingBalls.length;
   const step = 360 / total;
 
@@ -605,15 +663,40 @@ function finishDraw() {
   const winningIndex =
     ((-rotationSteps % total) + total) % total;
 
-  // 실제 룰렛에 배치된 공의 번호
   const winningNumber = remainingBalls[winningIndex];
 
+  // 당첨 공의 실제 위치 확인
+  const ballElements = roulette.querySelectorAll('.ball');
+  const winningElement = ballElements[winningIndex];
+
+  const wrapRect = roulette.parentElement.getBoundingClientRect();
+  const ballRect = winningElement.getBoundingClientRect();
+
+  // 원판에서 공이 위치한 좌표
+  const x = ballRect.left + ballRect.width / 2 - wrapRect.left;
+  const y = ballRect.top + ballRect.height / 2 - wrapRect.top;
+
+  // 큰 당첨 공 표시
+  const drawnBall = document.getElementById('drawnBall');
+
+  drawnBall.className = `drawn-ball ${getColor(winningNumber)}`;
+  drawnBall.textContent = winningNumber;
+
+  drawnBall.style.left = `${x}px`;
+  drawnBall.style.top = `${y}px`;
+
+  // 애니메이션 재실행
+  void drawnBall.offsetWidth;
+
+  drawnBall.classList.add('show');
+
+  // 결과 번호 기록
   results.push(winningNumber);
 
-  // 당첨 번호 제거
+  // 당첨 번호는 남은 공에서 제외
   remainingBalls.splice(winningIndex, 1);
 
-  // 결과 표시
+  // 결과 영역에 번호 추가
   const resultBall = document.createElement('div');
 
   resultBall.className =
@@ -625,24 +708,38 @@ function finishDraw() {
 
   count.textContent = `${results.length} / 6`;
 
-  isSpinning = false;
-  isStopping = false;
+  // 공 추출 애니메이션 및 표시 대기
+  status.textContent = `🎉 ${winningNumber}번 당첨!`;
 
-  if (results.length === 6) {
-    status.textContent = '🎉 6개의 번호 추첨이 완료되었습니다!';
-    startBtn.disabled = true;
-    stopBtn.disabled = true;
-    resetBtn.disabled = false;
-    return;
-  }
+  await new Promise(resolve => setTimeout(resolve, 1000));
 
-  status.textContent =
-    `${winningNumber}번 당첨! 남은 공 ${remainingBalls.length}개`;
+drawnBall.className = 'drawn-ball';
+drawnBall.textContent = '';
 
-  // 남은 공으로 다시 원판 구성
+if (results.length === 6) {
+  status.textContent = '🎉 추첨이 모두 완료됐습니다!';
+  startBtn.disabled = true;
+  stopBtn.disabled = true;
+  resetBtn.disabled = false;
+  return;
+}
+
+remainingBalls = shuffle(remainingBalls);
+createRoulette();
+
+status.textContent = '다음 번호를 추첨할 수 있습니다.';
+startBtn.disabled = false;
+stopBtn.disabled = true;
+resetBtn.disabled = false;
+
+
+  // 남은 공 재배치
   remainingBalls = shuffle(remainingBalls);
 
   createRoulette();
+
+  status.textContent =
+    `${winningNumber}번 추첨 완료! 다음 번호를 추첨하세요.`;
 
   startBtn.disabled = false;
   stopBtn.disabled = true;
